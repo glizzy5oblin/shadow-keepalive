@@ -1,0 +1,95 @@
+syntax = "proto3";
+package ControlProto;
+
+// Extracted from the base64 FileDescriptorProto embedded in
+// ShadowManager.exe (user_strings, base64 chunks at file offsets
+// 508625.., 60 chars each, step 122). Full dump: analysis/ControlPayload.pb.
+// Only the messages relevant to session control are reproduced here.
+
+message Message {
+  int64 discussionUUId = 1;
+  Request request = 2;
+  Reply reply = 3;
+  BladeComponent sender = 4;
+  BladeComponent recipient = 5;
+
+  message BladeComponent {
+    enum CompType {
+      UNKNOWN = 0; CAPTURE = 1; RENDERER = 2; MANAGER = 3; INSTALLER = 4; VMPROXY = 5;
+    }
+    CompType type = 1;
+    string version = 2;
+    string name = 3;
+  }
+}
+
+message Request {
+  Notify notify = 1;
+  Ping ping = 2;                 // <- keep-alive request; EMPTY message
+  State state = 3;
+  Authentication authentication = 4;  // <- handshake; field 4
+  Restart restart = 5;
+  HID hid = 6;
+  Flush flush = 7;
+  RegisterSession registerSession = 8;
+  UnregisterSession unregisterSession = 9;
+  DisplayConfig displayConfig = 10;
+  Update update = 11;
+  Encryption encryption = 12;
+  UpdateSession updateSession = 13;
+  NotifyResolution notifyResolution = 14;
+  NotifyVideoCommand notifyVideoCommand = 15;
+  StopUsingGpu stopUsingGpu = 16;
+  GetDisplayConfig getDisplayConfig = 17;
+  RemoveAllDisplays removeAllDisplays = 18;
+  DisplayToSafeState displayToSafeState = 19;
+  ActivateBanner activateBanner = 20;
+  DeactivateBanner deactivateBanner = 21;
+  LastInput lastInput = 22;      // client -> streamer: "I was here"
+  NotifyVR notifyVR = 23;
+  NotifyFileTransfer notifyFileTransfer = 24;
+  InitVR initVR = 25;
+  UpdateLoggerOptions updateLoggerOptions = 26;
+
+  message Notify {
+    enum NotifyType { STOP=0; POWEROFF=1; RECO_STREAMING=2; VM_MIGRATION=3;
+                     SHADOW_VR_ABANDONED=4; CHANNEL_DOWN=5; }
+    NotifyType type = 1;
+  }
+  message Ping {}
+
+  message Authentication {
+    bool isSupervisionClient = 1;
+    bool isOwner = 2;
+    uint32 permissions = 3;
+    bytes vmToken = 4;
+    string sessionUniqueId = 5;
+    string connectionUniqueId = 6;
+    Capabilities capabilities = 7;
+    string client_id = 8;
+  }
+  message LastInput {}
+}
+
+message Reply {
+  Error error = 1;
+  Ping ping = 2;                        // <- keep-alive reply; EMPTY
+  State state = 3;
+  Authentication authentication = 4;    // <- handshake reply
+  ...
+  message Error { UNKNOWN = 0; MISSING_AUTHENTICATION = 1; }
+  message Ping {}
+  message Authentication {
+    enum Status { VALID = 0; INVALID = 1; NETWORK = 2; }
+    Status status = 1;
+    bytes streamingToken = 2;
+    enum CryptoType { NONE = 0; CHACHA = 1; }
+    repeated CryptoType supportedEncryptions = 3;
+    Capabilities capabilities = 4;
+  }
+  message LastInput { uint64 secondsSinceLastInput = 1; }
+  // State.Activity carries inactivity counters incl.
+  // videoInactivity(6), mouseInactivity(7), keyboardInactivity(8),
+  // audioIn/OutInactivity(9,10), durationSincelastInput(11) — evidence
+  // that session liveness is tracked per-input-class, not just TCP.
+}

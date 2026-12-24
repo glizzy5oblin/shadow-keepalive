@@ -1,0 +1,46 @@
+# systemd unit for the Shadow keep-alive daemon.
+#
+# INSTALL (on the Linux box that will run it — edit the three EDIT lines):
+#   sudo cp shadow-keepalive.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now shadow-keepalive
+#   journalctl -u shadow-keepalive -f
+#
+# The script also writes its own rotating log + status JSON next to itself;
+# see analysis/REPORT.md and the script docstring for config env vars
+# (SHADOW_HOST, SHADOW_PORT, SHADOW_INTERVAL, ...).
+#
+# NOTE: ShadowStreamer is a Windows binary, so this unit is for running the
+# daemon on Linux (a test box, or a Wine/Linux deployment). On the actual
+# Windows PC use install-windows-task.ps1 instead.
+
+[Unit]
+Description=Shadow session keep-alive (ControlProto ping to ShadowStreamer)
+Documentation=file:REPLACE_WITH_ABS_PATH/analysis/REPORT.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# EDIT 1: absolute path to the script
+ExecStart=/usr/bin/python3 REPLACE_WITH_ABS_PATH/analysis/shadow_keepalive.py
+# EDIT 2: user that runs the daemon (must be able to write its log/status files)
+User=nobody
+Group=nogroup
+# Optional overrides (uncomment and edit):
+#Environment=SHADOW_HOST=127.0.0.1
+#Environment=SHADOW_PORT=7011
+#Environment=SHADOW_INTERVAL=15
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=60
+StartLimitBurst=10
+# The script logs to journal AND its own file; keep journal for systemd.
+StandardOutput=journal
+StandardError=journal
+# light hardening
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
